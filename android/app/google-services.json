@@ -33,6 +33,35 @@
           ]
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:509974319540:android:bec135015c8691c28122e1",
+        "android_client_info": {
+          "package_name": "com.spandanamedia.telugu.admin"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "509974319540-juqi0i9fa9k3d769jv3ng11nr2mds6cp.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC6FScc9TRsG2hyujsUxO2YmMuxYnTsqM0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "509974319540-juqi0i9fa9k3d769jv3ng11nr2mds6cp.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
     }
   ],
   "configuration_version": "1"
