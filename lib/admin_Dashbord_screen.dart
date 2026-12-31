@@ -113,7 +113,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   @override
   void dispose() {
-    _previewController?.dispose();
+    _previewController?.close();
     super.dispose();
   }
 
@@ -310,7 +310,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     final videoId = _extractYouTubeVideoId(videoController.text);
 
     if (videoId == null) {
-      _previewController?.dispose();
+      _previewController?.close();
       _previewController = null;
       _showSnackBar(
         "❌ Invalid YouTube input. Enter a valid YouTube URL or 11-character video ID.",
@@ -327,15 +327,20 @@ class _AdminDashboardState extends State<AdminDashboard> {
     setState(() {
       _showVideoPreview = false;
     });
-    oldController?.dispose();
+    oldController?.close();
 
     await Future<void>.delayed(const Duration(milliseconds: 100));
 
     if (!mounted) return;
 
-    _previewController = YoutubePlayerController(
-      initialVideoId: videoId,
-      flags: const YoutubePlayerFlags(autoPlay: false, mute: false),
+    _previewController = YoutubePlayerController.fromVideoId(
+      videoId: videoId,
+      autoPlay: false,
+      params: const YoutubePlayerParams(
+        mute: false,
+        showControls: true,
+        showFullscreenButton: true,
+      ),
     );
 
     setState(() {
@@ -1623,7 +1628,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     onPressed: () {
                       setState(() {
                         _showVideoPreview = false;
-                        _previewController?.dispose();
+                        _previewController?.close();
                         _previewController = null;
                       });
                     },
@@ -1672,7 +1677,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     child: YoutubePlayer(
                       key: ValueKey(_extractedVideoId),
                       controller: _previewController!,
-                      showVideoProgressIndicator: true,
                     ),
                   ),
                 ],

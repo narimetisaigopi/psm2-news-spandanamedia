@@ -44,6 +44,8 @@ class _NewsScreenState extends State<NewsScreen> with WidgetsBindingObserver {
   int currentTopRightImageIndex = 0;
   List<String> currentTopRightImages = [];
   YoutubePlayerController? youtubeController;
+  StreamSubscription<YoutubePlayerValue>? _playerStateSub;
+  bool _hasHandledReady = false;
   String currentVideoId = '';
 
   @override
@@ -130,7 +132,8 @@ class _NewsScreenState extends State<NewsScreen> with WidgetsBindingObserver {
     bottomLeftImageTimer?.cancel();
     veryBottomImageTimer?.cancel();
     topRightImageTimer?.cancel();
-    youtubeController?.dispose();
+    _playerStateSub?.cancel();
+    youtubeController?.close();
     super.dispose();
     // Keep landscape orientation (user app stays in landscape)
   }
@@ -138,9 +141,9 @@ class _NewsScreenState extends State<NewsScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      youtubeController?.play();
+      youtubeController?.playVideo();
     } else if (state == AppLifecycleState.paused) {
-      youtubeController?.pause();
+      youtubeController?.pauseVideo();
     }
   }
 
@@ -229,10 +232,10 @@ class _NewsScreenState extends State<NewsScreen> with WidgetsBindingObserver {
       return KeyEventResult.ignored;
     }
 
-    if (youtubeController!.value.isPlaying) {
-      youtubeController!.pause();
+    if (youtubeController!.value.playerState == PlayerState.playing) {
+      youtubeController!.pauseVideo();
     } else {
-      youtubeController!.play();
+      youtubeController!.playVideo();
     }
     return KeyEventResult.handled;
   }
@@ -515,32 +518,53 @@ class _NewsScreenState extends State<NewsScreen> with WidgetsBindingObserver {
     // Create controller if not exists
     if (youtubeController == null) {
       currentVideoId = videoId;
-      youtubeController = YoutubePlayerController(
-        initialVideoId: videoId,
-        flags: const YoutubePlayerFlags(
-          autoPlay: true,
+      _hasHandledReady = false;
+      final controller = YoutubePlayerController.fromVideoId(
+        videoId: videoId,
+        autoPlay: true,
+        params: const YoutubePlayerParams(
           mute: false,
           loop: true,
-          hideControls: true,
-          disableDragSeek: true,
+          showControls: false,
+          showFullscreenButton: false,
           enableCaption: false,
-          forceHD: false,
-          isLive: false,
-          controlsVisibleAtStart: false,
+          enableKeyboard: false,
         ),
       );
+      youtubeController = controller;
+      _playerStateSub?.cancel();
+      _playerStateSub = controller.stream.listen((value) {
+        if (!mounted) return;
+        if (value.isReady && !_hasHandledReady) {
+          _hasHandledReady = true;
+          controller.seekTo(seconds: 0);
+          controller.playVideo();
+          Future.delayed(const Duration(milliseconds: 500), () {
+            if (mounted &&
+                youtubeController == controller &&
+                controller.value.playerState != PlayerState.playing) {
+              controller.playVideo();
+            }
+          });
+        } else if (value.playerState == PlayerState.ended) {
+          // Auto-replay when video ends
+          controller.seekTo(seconds: 0);
+          controller.playVideo();
+        }
+      });
     } else if (currentVideoId != videoId) {
       // Video ID changed from Firestore — load new video on existing controller
       currentVideoId = videoId;
-      youtubeController!.load(videoId);
+      youtubeController!.loadVideoById(videoId: videoId);
     }
 
     return GestureDetector(
       onTap: () {
         // Tap anywhere to force video play (fallback for autoplay restrictions)
-        if (youtubeController != null && !youtubeController!.value.isPlaying) {
+        if (youtubeController != null &&
+            youtubeController!.value.playerState != PlayerState.playing) {
           print('Manual tap - forcing playback');
-          youtubeController!.play();
+          youtubeController!.playVideo();
         }
       },
       child: SizedBox.expand(
@@ -551,28 +575,11 @@ class _NewsScreenState extends State<NewsScreen> with WidgetsBindingObserver {
             height: 1080.0,
             child: YoutubePlayer(
               controller: youtubeController!,
-              showVideoProgressIndicator: false,
-              onReady: () {
-                // Aggressively force playback
-                print('YouTube player ready - forcing playback');
-                youtubeController?.seekTo(const Duration(seconds: 0));
-                youtubeController?.play();
-                // Double-check playback starts after a moment
-                Future.delayed(const Duration(milliseconds: 100), () {
-                  if (mounted) youtubeController?.play();
-                });
-                Future.delayed(const Duration(milliseconds: 500), () {
-                  if (mounted) youtubeController?.play();
-                });
-                Future.delayed(const Duration(milliseconds: 1000), () {
-                  if (mounted) youtubeController?.play();
-                });
-              },
-              onEnded: (metaData) {
-                // Auto-replay when video ends
-                youtubeController?.seekTo(const Duration(seconds: 0));
-                youtubeController?.play();
-              },
+              aspectRatio: 16 / 9,
+              autoPlayWhenVisible: false,
+              autoFullScreen: false,
+              enableFullScreenOnVerticalDrag: false,
+              builder: (context, player, controller) => player,
             ),
           ),
         ),
