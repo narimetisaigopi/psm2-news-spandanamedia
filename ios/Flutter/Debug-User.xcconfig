@@ -1,0 +1,6 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
+#include "Generated.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = com.spandanamedia.telugu
+PRODUCT_NAME = Spandana Media Telugu
+FLUTTER_TARGET = lib/main_user.dart
